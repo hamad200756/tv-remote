@@ -1,1 +1,22 @@
-
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o tv-remote-android.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - run: gradle assembleRelease --no-daemon
+        working-directory: tv-remote-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-remote-apk
+          path: tv-remote-android/app/build/outputs/apk/release/app-release.apk
