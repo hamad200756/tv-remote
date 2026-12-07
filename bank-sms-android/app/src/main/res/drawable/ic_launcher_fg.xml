@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- card -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,38h48a4,4 0,0 1,4 4v26a4,4 0,0 1,-4 4h-48a4,4 0,0 1,-4 -4v-26a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#1B5E46" android:pathData="M26,45h56v6h-56z" />
+    <!-- bars -->
+    <path android:fillColor="#1B5E46" android:pathData="M34,58h5v9h-5z M43,55h5v12h-5z M52,60h5v7h-5z" />
+</vector>
