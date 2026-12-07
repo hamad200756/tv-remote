@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ريموت التلفزيون</title>
+<style>
+:root{--bg:#0f1012;--ink:#ecedef;--mut:#9a9ca3;--body:#1d1f23;--body2:#26292e;--key:#30343a;--keyhi:#3b4047;--acc:#2ec4b6;--red:#e5484d;--card:#1a1c20}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overscroll-behavior:none}
+body{padding:16px 14px 22px;min-height:100vh}
+.scr{display:none;max-width:380px;margin:0 auto}.scr.on{display:grid;gap:16px}
+h1{font-size:26px;line-height:1.15;margin:8px 0 0}
+p{margin:0;color:var(--mut)}
+.card{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:12px}
+.card h2{font-size:15px;margin:0;color:var(--mut);font-weight:600}
+input{font:inherit;font-size:18px;width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid #ffffff22;background:#0f1012;color:var(--ink);direction:ltr;text-align:left}
+input:focus{outline:none;border-color:var(--acc)}
+.code{font-size:30px;letter-spacing:10px;text-align:center;text-transform:uppercase;font-weight:700}
+button{font:inherit;color:var(--ink);background:linear-gradient(var(--keyhi),var(--key));border:0;border-radius:14px;min-height:48px;cursor:pointer;box-shadow:0 3px 0 #0007,inset 0 1px 0 #ffffff12;display:grid;place-items:center;font-size:15px;touch-action:manipulation;transition:transform .06s,box-shadow .06s}
+button.hit{transform:translateY(2px);box-shadow:0 1px 0 #0007}
+.primary{background:var(--acc);color:#04201d;font-weight:700;box-shadow:none}
+.ghost{background:transparent;box-shadow:inset 0 0 0 1.5px #ffffff26}
+.tvlist{display:grid;gap:8px}
+.tvlist button{justify-items:start;padding:10px 14px;text-align:start;direction:rtl}
+.tvlist small{display:block;color:var(--mut);font-size:13px;direction:ltr}
+.msg{font-size:14px;color:var(--mut);min-height:1.5em}
+.msg.err{color:#ff9a9e}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #ffffff33;border-top-color:var(--acc);border-radius:50%;animation:r 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}
+@keyframes r{to{transform:rotate(1turn)}}
+/* remote */
+.bar{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}.dot.ok{background:var(--acc);box-shadow:0 0 8px var(--acc)}.dot.bad{background:var(--red)}
+.bar b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .v{margin-inline-start:auto;direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar .chg{min-height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.rem{background:linear-gradient(160deg,var(--body2),var(--body));border-radius:44px;padding:24px 20px 28px;box-shadow:0 30px 50px -25px #000,inset 0 1px 0 #ffffff14;display:grid;gap:18px;user-select:none;-webkit-user-select:none;direction:ltr}
+.row{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.rem svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.round{width:54px;height:54px;min-height:0;border-radius:50%}
+.pw{background:linear-gradient(#f05a5f,var(--red));color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center}
+.dpad{position:relative;width:210px;height:210px;margin:2px auto;border-radius:50%;background:linear-gradient(var(--keyhi),var(--key));box-shadow:0 4px 0 #0007,inset 0 1px 0 #ffffff12}
+.dpad button{position:absolute;background:none;box-shadow:none;border-radius:0;width:66px;height:66px;min-height:0}
+.dpad button.hit{background:#ffffff14;transform:none}
+.dpad .u{top:0;left:72px}.dpad .d{bottom:0;left:72px}.dpad .l{left:0;top:72px}.dpad .r{right:0;top:72px}
+.dpad .ok{inset:61px;width:88px;height:88px;border-radius:50%;background:linear-gradient(#454a52,#2b2e33);box-shadow:0 2px 0 #0008;font-weight:700}
+.rock{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:center}
+.pill{display:grid;grid-template-rows:1fr auto 1fr;border-radius:26px;background:linear-gradient(var(--keyhi),var(--key));box-shadow:0 3px 0 #0007;overflow:hidden}
+.pill button{background:none;box-shadow:none;border-radius:0;min-height:54px}
+.pill button.hit{background:#ffffff14;transform:none}
+.pill span{text-align:center;font-size:12px;color:var(--mut)}
+.col{display:grid;gap:12px}
+.lbl{font-size:13px}
+.num button{font-size:20px;font-weight:600}
+.clr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.clr button{min-height:16px;height:16px;border-radius:8px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.apps button{font-size:12px;min-height:40px;border-radius:12px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;min-height:42px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- 1. اختيار التلفزيون -->
+<section class="scr" id="setup">
+ <h1>ريموت التلفزيون</h1>
+ <p>تأكد أن جوالك والتلفزيون على نفس شبكة الواي فاي.</p>
+ <div class="card">
+  <h2 id="scanTitle"><span class="spin"></span>نبحث عن تلفزيونات…</h2>
+  <div class="tvlist" id="tvlist"></div>
+  <button class="ghost" id="rescan" hidden>ابحث مرة ثانية</button>
+ </div>
+ <div class="card">
+  <h2>أو اكتب عنوان التلفزيون</h2>
+  <input id="ip" inputmode="decimal" placeholder="192.168.1.50" autocomplete="off">
+  <button class="primary" id="go">اتصال</button>
+  <p style="font-size:13px">تلقى العنوان في التلفزيون: الإعدادات ← الشبكة والإنترنت ← اسم شبكتك.</p>
+ </div>
+ <div class="msg" id="setupMsg"></div>
+</section>
+
+<!-- 2. الاقتران -->
+<section class="scr" id="pair">
+ <h1>اكتب الكود</h1>
+ <p>ظهر على شاشة التلفزيون كود من 6 خانات (أرقام وحروف). اكتبه هنا.</p>
+ <div class="card">
+  <input id="code" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <button class="primary" id="sendCode">تأكيد</button>
+  <button class="ghost" id="cancelPair">رجوع</button>
+ </div>
+ <div class="msg" id="pairMsg"></div>
+</section>
+
+<!-- 3. الريموت -->
+<section class="scr" id="remote">
+ <div class="bar"><span class="dot" id="dot"></span><b id="tvname">التلفزيون</b><span class="v" id="vol"></span><button class="ghost chg" id="change">تغيير</button></div>
+ <div class="msg err" id="remMsg" hidden></div>
+ <div class="tabs"><button id="tMain" aria-pressed="true">التنقّل</button><button id="tNum" aria-pressed="false">الأرقام</button></div>
+ <div class="rem" id="rem">
+  <div class="top">
+   <button class="round pw" data-k="POWER" aria-label="تشغيل/إيقاف"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
+   <button class="round" data-k="VOLUME_MUTE" aria-label="كتم"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></button>
+  </div>
+  <div class="row">
+   <button data-k="TV_INPUT" class="lbl">المصدر</button>
+   <button data-k="HOME" aria-label="الرئيسية"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+   <button data-k="SETTINGS" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  </div>
+  <div id="mainPad" class="col">
+   <div class="dpad">
+    <button class="u" data-k="DPAD_UP" data-rep aria-label="أعلى"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="l" data-k="DPAD_LEFT" data-rep aria-label="يسار"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="r" data-k="DPAD_RIGHT" data-rep aria-label="يمين"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="d" data-k="DPAD_DOWN" data-rep aria-label="أسفل"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="ok" data-k="DPAD_CENTER">OK</button>
+   </div>
+   <div class="row">
+    <button data-k="BACK" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button data-k="ASSIST" aria-label="المساعد"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button data-k="MENU" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+   </div>
+  </div>
+  <div id="numPad" class="row num" hidden></div>
+  <div class="rock">
+   <div class="pill"><button data-k="VOLUME_UP" data-rep aria-label="رفع الصوت"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button><span>صوت</span><button data-k="VOLUME_DOWN" data-rep aria-label="خفض الصوت"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button></div>
+   <div class="col">
+    <button data-k="MEDIA_PLAY_PAUSE" aria-label="تشغيل/إيقاف مؤقت"><svg viewBox="0 0 24 24"><path d="M6 5l8 7-8 7z"/><path d="M17 5v14M21 5v14"/></svg></button>
+    <button data-k="GUIDE" class="lbl">الدليل</button>
+   </div>
+   <div class="pill"><button data-k="CHANNEL_UP" data-rep aria-label="القناة التالية"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>قناة</span><button data-k="CHANNEL_DOWN" data-rep aria-label="القناة السابقة"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  </div>
+  <div class="row">
+   <button data-k="MEDIA_REWIND" data-rep aria-label="ترجيع"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+   <button data-k="INFO" aria-label="معلومات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+   <button data-k="MEDIA_FAST_FORWARD" data-rep aria-label="تقديم"><svg viewBox="0 0 24 24"><path d="M13 6l7 6-7 6zM4 6l7 6-7 6z"/></svg></button>
+  </div>
+  <div class="clr">
+   <button data-k="PROG_RED" style="background:#e5484d" aria-label="أحمر"></button>
+   <button data-k="PROG_GREEN" style="background:#30a46c" aria-label="أخضر"></button>
+   <button data-k="PROG_YELLOW" style="background:#f5d90a" aria-label="أصفر"></button>
+   <button data-k="PROG_BLUE" style="background:#3e63dd" aria-label="أزرق"></button>
+  </div>
+  <div class="apps">
+   <button data-app="https://www.youtube.com">YouTube</button>
+   <button data-app="https://www.netflix.com/title">Netflix</button>
+   <button data-app="https://shahid.mbc.net">شاهد</button>
+   <button data-app="https://app.primevideo.com">Prime</button>
+  </div>
+ </div>
+ <p style="text-align:center;font-size:13px">أزرار الصوت في جوالك تتحكم بصوت التلفزيون.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const A=window.Android||{init:()=>'{}',discover(){},connect(){},pair(){},code(){},cancelPair(){},key(){return true},app(){},haptic(){},forget(){}};
+let cur='setup',host=null;
+const show=id=>{cur=id;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))};
+const msg=(id,t,err)=>{const m=$(id);m.textContent=t||'';m.classList.toggle('err',!!err);if(id==='remMsg')m.hidden=!t};
+const found=new Set();
+
+function scan(){
+ found.clear();$('tvlist').innerHTML='';$('rescan').hidden=true;
+ $('scanTitle').innerHTML='<span class="spin"></span>نبحث عن تلفزيونات…';
+ A.discover();
+}
+function connect(h){host=h;msg('setupMsg','');$('setupMsg').innerHTML='<span class="spin"></span>جاري الاتصال…';A.connect(h)}
+
+window.onTv=(type,d)=>{
+ switch(type){
+  case 'found':{
+   if(found.has(d.host))break;found.add(d.host);
+   const b=document.createElement('button');
+   const n=document.createElement('span');n.textContent=d.name;
+   const s=document.createElement('small');s.textContent=d.host;
+   b.append(n,s);b.onclick=()=>connect(d.host);$('tvlist').append(b);break}
+  case 'scan':
+   if(d.done){$('scanTitle').textContent=found.size?'التلفزيونات اللي لقيناها':'ما لقينا تلفزيون تلقائياً';$('rescan').hidden=false}break;
+  case 'status':if(cur==='setup')$('setupMsg').innerHTML='<span class="spin"></span>'+esc(d.text);break;
+  case 'pair':host=d.host;$('code').value='';msg('pairMsg','');show('pair');setTimeout(()=>$('code').focus(),200);break;
+  case 'badcode':msg('pairMsg',d.text,true);$('code').select();break;
+  case 'error':
+   if(cur==='remote'){msg('remMsg',d.text,true);break}
+   show('setup');msg('setupMsg',d.text,true);
+   if(d.host){const b=document.createElement('button');b.className='ghost';b.style.marginTop='10px';b.style.width='100%';b.textContent='إعادة الاقتران مع هذا التلفزيون';b.onclick=()=>{A.pair(d.host)};$('setupMsg').append(b)}
+   break;
+  case 'connected':host=d.host;$('tvname').textContent=d.name;$('dot').className='dot ok';msg('remMsg','');show('remote');break;
+  case 'disconnected':$('dot').className='dot bad';if(cur==='remote')msg('remMsg',d.text,true);break;
+  case 'power':$('dot').className='dot '+(d.on?'ok':'bad');break;
+  case 'volume':$('vol').textContent=d.muted?'🔇 كتم':'🔊 '+d.level+(d.max?'/'+d.max:'');break;
+ }
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+window.onBack=()=>{
+ if(cur==='pair'){A.cancelPair();show('setup');scan();return true}
+ return false;
+};
+
+$('go').onclick=()=>{const v=$('ip').value.trim();if(!/^[\w.\-:]+$/.test(v)){msg('setupMsg','اكتب عنوان صحيح مثل 192.168.1.50',true);return}connect(v)};
+$('ip').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('rescan').onclick=scan;
+$('code').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,6);if(e.target.value.length===6)$('sendCode').click()});
+$('sendCode').onclick=()=>{const c=$('code').value;if(c.length!==6){msg('pairMsg','الكود 6 خانات',true);return}msg('pairMsg','');$('pairMsg').innerHTML='<span class="spin"></span>جاري التأكيد…';A.code(c)};
+$('cancelPair').onclick=()=>window.onBack();
+$('change').onclick=()=>{A.forget();show('setup');msg('setupMsg','');scan()};
+
+$('numPad').innerHTML=['1','2','3','4','5','6','7','8','9','LAST_CHANNEL','0','DEL'].map(k=>`<button data-k="${k}"${k==='DEL'?' aria-label="حذف"':''}>${k==='LAST_CHANNEL'?'<span class="lbl">السابقة</span>':k==='DEL'?'⌫':k}</button>`).join('');
+const tab=n=>{$('mainPad').hidden=n;$('numPad').hidden=!n;$('tMain').setAttribute('aria-pressed',!n);$('tNum').setAttribute('aria-pressed',n)};
+$('tMain').onclick=()=>tab(false);$('tNum').onclick=()=>tab(true);
+
+let rep,repT;
+const stop=()=>{clearTimeout(repT);clearInterval(rep);document.querySelectorAll('.hit').forEach(b=>b.classList.remove('hit'))};
+$('rem').addEventListener('pointerdown',e=>{
+ const b=e.target.closest('button');if(!b)return;e.preventDefault();stop();b.classList.add('hit');A.haptic();
+ if(b.dataset.app)return A.app(b.dataset.app);
+ const k=b.dataset.k;if(!k)return;A.key(k,'SHORT');
+ if(b.hasAttribute('data-rep'))repT=setTimeout(()=>{rep=setInterval(()=>A.key(k,'SHORT'),k.startsWith('CHANNEL')?400:150)},450);
+});
+addEventListener('pointerup',stop);addEventListener('pointercancel',stop);
+
+// البداية
+let st={};try{st=JSON.parse(A.init())}catch(e){}
+if(st.host&&st.paired){show('setup');$('ip').value=st.host;$('scanTitle').textContent='تلفزيونات قريبة';$('rescan').hidden=false;$('rescan').textContent='ابحث عن تلفزيون';connect(st.host)}else{show('setup');if(st.host)$('ip').value=st.host;scan()}
+}
+</script>
+</body>
+</html>

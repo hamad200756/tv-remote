@@ -1,26 +1,48 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build TV Remote APK
+on:
+  push:
+    paths:
+      - 'tv-remote-android/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tv-remote-android
     steps:
       - uses: actions/checkout@v5
-      - run: unzip -o tv-remote-android.zip
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "sdk.dir=$ANDROID_HOME" > tv-remote-android/local.properties
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
       - run: gradle assembleRelease --no-daemon --stacktrace
-        working-directory: tv-remote-android
+      - run: cp app/build/outputs/apk/release/app-release.apk tv-remote.apk
       - uses: actions/upload-artifact@v4
         with:
           name: tv-remote-apk
-          path: tv-remote-android/app/build/outputs/apk/release/app-release.apk
+          path: tv-remote-android/tv-remote.apk
+
+      # Publish the APK as a public download (Releases → tv-remote-latest)
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tv-remote-latest --yes --cleanup-tag || true
+          gh release create tv-remote-latest tv-remote.apk \
+            --title "ريموت التلفزيون: آخر نسخة" \
+            --notes "ملف APK جاهز للتثبيت على جوالات أندرويد 8 وأحدث. نزّل tv-remote.apk وثبّته." \
+            --target "$GITHUB_SHA" --latest=false
