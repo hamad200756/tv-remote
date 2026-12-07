@@ -242,11 +242,42 @@
       .replace(/\s+/g, ' ').trim();
   }
 
-  function categorize(tx, overrides) {
-    var key = merchantKey(tx.merchant);
-    if (overrides && key && overrides[key] && CAT_BY_ID[overrides[key]]) return overrides[key];
+  // Key that groups "similar" transactions so a category chosen for one applies to all of them:
+  // the merchant, else the biller (bills often only carry a biller number), else the message title.
+  function ruleKey(tx) {
+    var m = merchantKey(tx.merchant);
+    if (m) return m;
+    if (tx.biller) return 'biller:' + tx.biller.toLowerCase().replace(/\s+/g, ' ');
+    var t = String(tx.title || '').toLowerCase().replace(/[\d*:#\-_.…]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t ? 'title:' + tx.type + ':' + t : '';
+  }
+
+  function customMatch(tx, custom) {
+    if (!custom) return null;
+    var hay = ((tx.merchant || '') + ' ' + (tx.biller || '') + ' ' + (tx.body || '')).toLowerCase();
+    for (var i = 0; i < custom.length; i++) {
+      var c = custom[i];
+      if (!c || (c.type && c.type !== tx.type) || !c.kw || !c.kw.length) continue;
+      for (var j = 0; j < c.kw.length; j++) {
+        var k = String(c.kw[j] || '').trim().toLowerCase();
+        if (k && hay.indexOf(k) >= 0) return c.id;
+      }
+    }
+    return null;
+  }
+
+  function categorize(tx, overrides, custom) {
+    var valid = function (id) {
+      if (CAT_BY_ID[id]) return true;
+      if (custom) for (var i = 0; i < custom.length; i++) if (custom[i] && custom[i].id === id) return true;
+      return false;
+    };
+    var key = ruleKey(tx);
+    if (overrides && key && overrides[key] && valid(overrides[key])) return overrides[key];
+    var cm = customMatch(tx, custom);
+    if (cm) return cm;
     var list = tx.type === 'credit' ? CREDIT_CATEGORIES : CATEGORIES;
-    var hay = (tx.merchant || '') + ' \n ' + (tx.title || '');
+    var hay = (tx.merchant || '') + ' \n ' + (tx.biller || '') + ' \n ' + (tx.title || '');
     var body = tx.body || '';
     var i, c;
     // merchant/title first (more specific), then whole body
@@ -298,7 +329,9 @@
       merchant: findMerchant(bal.rest, type),
       body: t.trim()
     };
-    tx.category = categorize(tx, opts.overrides);
+    var bm = bal.rest.match(/(?:مفوتر|المفوتر|الجهة|Biller)\s*[:：]?\s*([^\n;؛,،]+)/i);
+    if (bm) tx.biller = bm[1].trim().slice(0, 40) || null;
+    tx.category = categorize(tx, opts.overrides, opts.custom);
     return tx;
   }
 
@@ -326,7 +359,7 @@
   }
 
   var api = {
-    parseSms: parseSms, parseAll: parseAll, categorize: categorize, merchantKey: merchantKey,
+    parseSms: parseSms, parseAll: parseAll, categorize: categorize, merchantKey: merchantKey, ruleKey: ruleKey,
     accountKey: accountKey, bankName: bankName, normalize: normalize,
     CATEGORIES: CATEGORIES, CREDIT_CATEGORIES: CREDIT_CATEGORIES, CAT_BY_ID: CAT_BY_ID
   };

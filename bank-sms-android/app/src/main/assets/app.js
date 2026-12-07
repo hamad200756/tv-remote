@@ -26,6 +26,9 @@
     aliases: load('aliases', {}),       // account key -> display name
     merges: load('merges', {}),         // account key -> target account key
     senders: load('senders', []),       // extra sender ids
+    deleted: load('deleted', {}),       // account key -> 1 (ignored from now on)
+    custom: load('custom', []),         // user categories {id,name,icon,type,kw[]}
+    bankNames: load('bankNames', {}),   // detected bank name -> user name
     period: load('period', { id: 'month' }),
     stack: [{ v: 'home' }],
     sheet: null
@@ -67,12 +70,12 @@
   }
 
   function reparse() {
-    var r = P.parseAll(S.raw || [], { overrides: S.overrides, senders: S.senders });
+    var r = P.parseAll(S.raw || [], { overrides: S.overrides, senders: S.senders, custom: S.custom });
     r.transactions.forEach(function (t) {
-      if (S.txCat[t.id] && P.CAT_BY_ID[S.txCat[t.id]]) t.category = S.txCat[t.id];
+      if (S.txCat[t.id] && catExists(S.txCat[t.id])) t.category = S.txCat[t.id];
       t.key = S.merges[t.accountKey] || t.accountKey;
     });
-    S.txs = r.transactions;
+    S.txs = r.transactions.filter(function (t) { return !S.deleted[t.accountKey] && !S.deleted[t.key]; });
     S.skipped = r.skipped;
   }
 
@@ -148,21 +151,42 @@
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.last - a.last; });
   }
   function accById(key) { var l = accounts(); for (var i = 0; i < l.length; i++) if (l[i].key === key) return l[i]; return null; }
+  function bankLabel(b) { return S.bankNames[b] || b; }
   function accName(a) {
     if (!a) return 'كل الحسابات';
     if (S.aliases[a.key]) return S.aliases[a.key];
-    return a.bank;
+    return bankLabel(a.bank);
   }
   function accSub(a) {
     var p = [];
-    if (S.aliases[a.key]) p.push(a.bank);
+    if (S.aliases[a.key]) p.push(bankLabel(a.bank));
     var k = a.key.split('|')[1] || '';
     if (k[0] === 'A') p.push('حساب ••' + k.slice(1));
     else if (k[0] === 'C') p.push('بطاقة ••' + k.slice(1));
     else p.push('رقم غير معروف');
     return p.join(' · ');
   }
-  function cat(id) { return P.CAT_BY_ID[id] || P.CAT_BY_ID.other; }
+  function customCat(id) { for (var i = 0; i < S.custom.length; i++) if (S.custom[i].id === id) return S.custom[i]; return null; }
+  function catExists(id) { return !!(P.CAT_BY_ID[id] || customCat(id)); }
+  function cat(id) { return customCat(id) || P.CAT_BY_ID[id] || P.CAT_BY_ID.other; }
+  function catsFor(type) {
+    var base = type === 'credit' ? P.CREDIT_CATEGORIES : P.CATEGORIES;
+    var mine = S.custom.filter(function (c) { return (c.type || 'debit') === type; });
+    return mine.concat(base);
+  }
+  // describes which transactions count as "similar" to t
+  function similarLabel(t) {
+    var k = P.ruleKey(t);
+    if (!k) return '';
+    if (t.merchant) return t.merchant;
+    if (k.indexOf('biller:') === 0) return 'المفوتر ' + t.biller;
+    return t.title;
+  }
+  function countSimilar(t) {
+    var k = P.ruleKey(t), n = 0;
+    S.txs.forEach(function (x) { if (x.type === t.type && P.ruleKey(x) === k) n++; });
+    return n;
+  }
   function txTitle(t) { return t.merchant || cat(t.category).name || t.title; }
 
   // ---------------------------------------------------------------- views
@@ -188,6 +212,7 @@
     else if (v.v === 'settings') html = viewSettings();
     else if (v.v === 'skipped') html = viewSkipped();
     else if (v.v === 'merchants') html = viewMerchants(v);
+    else if (v.v === 'cats') html = viewCats();
     $app.innerHTML = html;
   }
 
@@ -386,6 +411,20 @@
     if (mergedKeys.length) h += '<div class="list-item"><span class="muted">' + mergedKeys.length + ' حساب/بطاقة مدموجة</span><button class="link" data-act="unmerge">فك الدمج</button></div>';
     h += '</div><p class="muted" style="margin:8px 4px">بعض البنوك تذكر رقم البطاقة بدل رقم الحساب. من "تعديل" تقدر تدمج البطاقة مع حسابها.</p></div>';
 
+    var delKeys = Object.keys(S.deleted);
+    if (delKeys.length) {
+      h += '<div class="section"><h2>حسابات محذوفة <small>ما تُقرأ رسائلها</small></h2><div class="card">';
+      delKeys.forEach(function (k) {
+        var parts = k.split('|'), id = parts[1] || '';
+        var lbl = bankLabel(parts[0]) + ' · ' + (id[0] === 'A' ? 'حساب ••' + id.slice(1) : id[0] === 'C' ? 'بطاقة ••' + id.slice(1) : 'رقم غير معروف');
+        h += '<div class="list-item"><span>' + esc(S.aliases[k] || lbl) + (S.aliases[k] ? '<div class="muted">' + esc(lbl) + '</div>' : '') + '</span>' +
+          '<button class="link" data-act="restoreAcc" data-key="' + esc(k) + '">استرجاع</button></div>';
+      });
+      h += '</div></div>';
+    }
+    h += '<div class="section"><h2>التصنيفات</h2><div class="card">' +
+      '<div class="list-item tap" data-act="cats"><span>إدارة التصنيفات وإضافة نوع جديد</span><span class="muted">' + S.custom.length + ' خاص ←</span></div></div></div>';
+
     h += '<div class="section"><h2>مرسلين إضافيين</h2><div class="card">' +
       '<p class="muted" style="margin-top:0">التطبيق يتعرف تلقائياً على البنوك المعروفة. إذا بنكك ما ظهر، اكتب اسم المرسل كما يظهر في الرسائل.</p>' +
       '<div class="row"><input id="newSender" placeholder="مثال: AlRajhiBank"><button class="btn" style="width:auto;padding:10px 16px" data-act="addSender">إضافة</button></div>';
@@ -432,7 +471,7 @@
     var t = S.txs.filter(function (x) { return x.id === id; })[0];
     if (!t) return;
     var a = accById(t.key);
-    var cats = t.type === 'credit' ? P.CREDIT_CATEGORIES : P.CATEGORIES;
+    var cats = catsFor(t.type);
     var h = '<h3>' + esc(txTitle(t)) + '</h3><div class="muted">' + esc(t.title) + '</div>' +
       '<div style="font-size:28px;font-weight:800;margin:12px 0">' + (t.type === 'credit' ? '<span style="color:var(--in)">+</span>' : '<span style="color:var(--out)">−</span>') + money(t.amount) + '</div>' +
       '<div class="kv"><span>التاريخ</span><span>' + DAYS[new Date(t.date).getDay()] + ' ' + dateStr(t.date) + ' ' + timeStr(t.date) + '</span></div>' +
@@ -445,8 +484,9 @@
     cats.forEach(function (c) {
       h += '<button class="' + (t.category === c.id ? 'on' : '') + '" data-act="setcat" data-id="' + esc(t.id) + '" data-cat="' + c.id + '"><span>' + c.icon + '</span>' + esc(c.name) + '</button>';
     });
-    h += '</div>';
-    if (t.merchant) h += '<label class="chk"><input type="checkbox" id="applyAll" checked> طبّق على كل عمليات "' + esc(t.merchant) + '"</label>';
+    h += '<button data-act="newCat" data-type="' + t.type + '" data-tx="' + esc(t.id) + '"><span>➕</span>نوع جديد</button></div>';
+    var sim = similarLabel(t);
+    if (sim) h += '<label class="chk"><input type="checkbox" id="applyAll" checked> احفظه لكل العمليات المشابهة "' + esc(sim) + '" (' + countSimilar(t) + ') والجاية بعدها</label>';
     h += '<label class="chk"><input type="checkbox" data-act="exclude" data-id="' + esc(t.id) + '"' + (S.excluded[t.id] ? ' checked' : '') + '> استبعدها من المجاميع (مثل التحويل بين حساباتك)</label>' +
       '<h3 style="font-size:15px;margin-top:18px">نص الرسالة <small class="muted">' + esc(t.sender) + '</small></h3><div class="pre">' + esc(t.body) + '</div>';
     openSheet(h);
@@ -460,8 +500,65 @@
       '<p class="muted">الاسم الظاهر</p><input id="aliasInput" value="' + esc(S.aliases[key] || '') + '" placeholder="' + esc(a.bank) + '">' +
       '<p class="muted">دمج مع حساب آخر (مثلاً البطاقة مع حسابها)</p><select id="mergeSel"><option value="">— بدون دمج —</option>';
     others.forEach(function (o) { h += '<option value="' + esc(o.key) + '">' + esc(accName(o) + ' · ' + accSub(o)) + '</option>'; });
-    h += '</select><div style="margin-top:16px"><button class="btn" data-act="saveAcc" data-key="' + esc(key) + '">حفظ</button></div>';
+    h += '</select><p class="muted">اسم البنك (يتغير لكل حسابات ' + esc(a.bank) + ')</p>' +
+      '<input id="bankInput" value="' + esc(S.bankNames[a.bank] || '') + '" placeholder="' + esc(a.bank) + '">' +
+      '<div style="margin-top:16px"><button class="btn" data-act="saveAcc" data-key="' + esc(key) + '">حفظ</button>' +
+      '<button class="btn ghost" style="color:var(--danger)" data-act="delAcc" data-key="' + esc(key) + '">حذف الحساب</button></div>' +
+      '<p class="muted">الحذف يخفي الحساب وعملياته، وما يقرأ رسائله مرة ثانية. تقدر تسترجعه من الإعدادات.</p>';
     openSheet(h);
+  }
+
+  var ICONS = ['🥫', '🛒', '🍞', '🥩', '☕', '🍕', '🚗', '🔧', '🏠', '💡', '👶', '🐾', '🎁', '👕', '💇', '📚', '⚽', '🎮', '💳', '🏋️', '🕌', '👨‍👩‍👧', '💼', '💰'];
+
+  function viewCats() {
+    var h = '<header class="top"><button class="icon-btn" data-act="back">→</button><h1>التصنيفات</h1>' +
+      '<button class="icon-btn" data-act="newCat" data-type="debit" aria-label="إضافة">＋</button></header>';
+    h += '<div class="section"><h2>تصنيفاتك</h2><div class="card">';
+    if (!S.custom.length) h += '<p class="muted" style="margin:0">ما أضفت تصنيفات. اضغط ＋ لإضافة نوع جديد مثل "بقالة".</p>';
+    S.custom.forEach(function (c) {
+      h += '<div class="list-item tap" data-act="editCat" data-id="' + esc(c.id) + '"><span>' + esc(c.icon) + ' ' + esc(c.name) +
+        '<div class="muted">' + (c.type === 'credit' ? 'إيداع' : 'مصروف') + (c.kw && c.kw.length ? ' · كلمات: ' + esc(c.kw.join('، ')) : '') + '</div></span><span class="link">تعديل</span></div>';
+    });
+    h += '</div><button class="btn" style="margin-top:12px" data-act="newCat" data-type="debit">➕ إضافة نوع جديد</button></div>';
+    h += '<div class="section"><h2>التصنيفات الجاهزة</h2><div class="card muted">' +
+      P.CATEGORIES.concat(P.CREDIT_CATEGORIES).map(function (c) { return c.icon + ' ' + esc(c.name); }).join(' · ') + '</div></div>';
+    return h;
+  }
+
+  function catSheet(id, type, txId) {
+    var c = id ? customCat(id) : null;
+    type = c ? (c.type || 'debit') : (type || 'debit');
+    var icon = c ? c.icon : ICONS[0];
+    var h = '<h3>' + (c ? 'تعديل التصنيف' : 'نوع جديد') + '</h3>' +
+      '<p class="muted">الاسم</p><input id="catName" value="' + esc(c ? c.name : '') + '" placeholder="مثال: بقالة">' +
+      '<p class="muted">النوع</p><div class="seg">' +
+      '<button class="' + (type === 'debit' ? 'on' : '') + '" data-act="catType" data-type="debit">مصروف</button>' +
+      '<button class="' + (type === 'credit' ? 'on' : '') + '" data-act="catType" data-type="credit">إيداع</button></div>' +
+      '<p class="muted">الأيقونة</p><input id="catIcon" type="hidden" value="' + esc(icon) + '"><div class="cat-grid" style="grid-template-columns:repeat(6,1fr)">';
+    ICONS.forEach(function (ic) { h += '<button class="' + (ic === icon ? 'on' : '') + '" data-act="pickIcon" data-icon="' + ic + '"><span>' + ic + '</span></button>'; });
+    h += '</div><p class="muted">كلمات تلقائية (اختياري): أي رسالة فيها هذه الكلمات تدخل هذا التصنيف. افصل بينها بفاصلة.</p>' +
+      '<input id="catKw" value="' + esc(c && c.kw ? c.kw.join(', ') : '') + '" placeholder="مثال: بقالة, تموينات, baqala">' +
+      '<div style="margin-top:16px"><button class="btn" data-act="saveCat"' + (c ? ' data-id="' + esc(c.id) + '"' : '') + (txId ? ' data-tx="' + esc(txId) + '"' : '') + '>حفظ</button>' +
+      (c ? '<button class="btn ghost" style="color:var(--danger)" data-act="delCat" data-id="' + esc(c.id) + '">حذف التصنيف</button>' : '') + '</div>';
+    openSheet(h);
+  }
+
+  function saveCat(id, txId) {
+    var name = document.getElementById('catName').value.trim();
+    if (!name) { if (A) A.toast('اكتب اسم التصنيف'); else alert('اكتب اسم التصنيف'); return; }
+    var typeBtn = document.querySelector('[data-act="catType"].on');
+    var c = {
+      id: id || ('c_' + Date.now().toString(36)),
+      name: name,
+      icon: document.getElementById('catIcon').value || '•',
+      type: typeBtn ? typeBtn.getAttribute('data-type') : 'debit',
+      kw: document.getElementById('catKw').value.split(/[,،\n]/).map(function (x) { return x.trim(); }).filter(Boolean)
+    };
+    var i = S.custom.map(function (x) { return x.id; }).indexOf(c.id);
+    if (i >= 0) S.custom[i] = c; else S.custom.push(c);
+    save('custom', S.custom);
+    reparse(); closeSheet(); render();
+    if (txId) txSheet(txId); // back to the transaction so the new type can be picked
   }
 
   // ---------------------------------------------------------------- tooltip
@@ -497,7 +594,7 @@
     var rows = [['التاريخ', 'الوقت', 'البنك', 'الحساب', 'البطاقة', 'النوع', 'المبلغ', 'العملة', 'التصنيف', 'الجهة', 'الرصيد', 'مستبعدة', 'نص الرسالة']];
     S.txs.forEach(function (t) {
       var a = accById(t.key);
-      rows.push([isoDate(t.date), timeStr(t.date), t.bank, accName(a) + ' ' + accSub(a), t.card || '', t.type === 'credit' ? 'إيداع' : 'سحب',
+      rows.push([isoDate(t.date), timeStr(t.date), bankLabel(t.bank), accName(a) + ' ' + accSub(a), t.card || '', t.type === 'credit' ? 'إيداع' : 'سحب',
         t.amount, t.currency, cat(t.category).name, t.merchant || '', t.balance == null ? '' : t.balance, S.excluded[t.id] ? 'نعم' : '', t.body]);
     });
     return rows.map(function (r) {
@@ -544,10 +641,11 @@
       case 'setcat': {
         var t = S.txs.filter(function (x) { return x.id === d.id; })[0];
         var all = document.getElementById('applyAll');
-        if (t && t.merchant && all && all.checked) {
-          S.overrides[P.merchantKey(t.merchant)] = d.cat;
-          // clear single overrides for the same merchant so the rule applies
-          S.txs.forEach(function (x) { if (P.merchantKey(x.merchant) === P.merchantKey(t.merchant)) delete S.txCat[x.id]; });
+        var rk = t ? P.ruleKey(t) : '';
+        if (t && rk && all && all.checked) {
+          S.overrides[rk] = d.cat;
+          // clear single overrides for similar transactions so the rule applies to all of them
+          S.txs.forEach(function (x) { if (P.ruleKey(x) === rk) delete S.txCat[x.id]; });
           save('overrides', S.overrides);
         } else {
           S.txCat[d.id] = d.cat;
@@ -565,6 +663,8 @@
         var name = document.getElementById('aliasInput').value.trim();
         var target = document.getElementById('mergeSel').value;
         if (name) S.aliases[d.key] = name; else delete S.aliases[d.key];
+        var acc0 = accById(d.key), bn = document.getElementById('bankInput').value.trim();
+        if (acc0) { if (bn && bn !== acc0.bank) S.bankNames[acc0.bank] = bn; else delete S.bankNames[acc0.bank]; save('bankNames', S.bankNames); }
         if (target) {
           S.merges[d.key] = target;
           Object.keys(S.merges).forEach(function (k) { if (S.merges[k] === d.key) S.merges[k] = target; });
@@ -573,6 +673,45 @@
         reparse(); closeSheet();
         if (target && v.v === 'account' && v.key === d.key) v.key = target;
         render();
+        break;
+      }
+      case 'delAcc': {
+        var da = accById(d.key);
+        if (!da || !confirm('حذف "' + accName(da) + '"؟ ما راح يقرأ رسائله مرة ثانية.')) break;
+        // delete the account and anything merged into it
+        S.deleted[d.key] = 1;
+        Object.keys(S.merges).forEach(function (k) { if (S.merges[k] === d.key) S.deleted[k] = 1; });
+        save('deleted', S.deleted); reparse(); closeSheet();
+        S.stack = S.stack.filter(function (x) { return !(x.v === 'account' && x.key === d.key); });
+        if (!S.stack.length) S.stack = [{ v: 'home' }];
+        render(); if (A) A.toast('تم حذف الحساب');
+        break;
+      }
+      case 'restoreAcc':
+        delete S.deleted[d.key];
+        Object.keys(S.merges).forEach(function (k) { if (S.merges[k] === d.key) delete S.deleted[k]; });
+        save('deleted', S.deleted); reparse(); render();
+        break;
+      case 'cats': go({ v: 'cats' }); break;
+      case 'newCat': catSheet(null, d.type || 'debit', d.tx); break;
+      case 'editCat': catSheet(d.id); break;
+      case 'pickIcon': {
+        var ii = document.getElementById('catIcon'); if (ii) ii.value = d.icon;
+        document.querySelectorAll('[data-act="pickIcon"]').forEach(function (b) { b.classList.toggle('on', b === el); });
+        break;
+      }
+      case 'catType':
+        document.querySelectorAll('[data-act="catType"]').forEach(function (b) { b.classList.toggle('on', b === el); });
+        break;
+      case 'saveCat': saveCat(d.id, d.tx); break;
+      case 'delCat': {
+        var dc = customCat(d.id);
+        if (!dc || !confirm('حذف تصنيف "' + dc.name + '"؟ عملياته ترجع لتصنيفها التلقائي.')) break;
+        S.custom = S.custom.filter(function (c) { return c.id !== d.id; });
+        Object.keys(S.overrides).forEach(function (k) { if (S.overrides[k] === d.id) delete S.overrides[k]; });
+        Object.keys(S.txCat).forEach(function (k) { if (S.txCat[k] === d.id) delete S.txCat[k]; });
+        save('custom', S.custom); save('overrides', S.overrides); save('txCat', S.txCat);
+        reparse(); closeSheet(); render();
         break;
       }
       case 'unmerge': S.merges = {}; save('merges', S.merges); reparse(); render(); break;
