@@ -196,7 +196,16 @@
       '<div class="section"><div class="card empty"><div class="big">✉️</div>' +
       '<p>عشان يقرأ التطبيق رسائل البنوك ويطلع لك تقرير عن حساباتك، يحتاج إذن قراءة الرسائل النصية.</p>' +
       '<p class="muted">كل شيء يتم على جوالك فقط. التطبيق ما عنده صلاحية إنترنت، فرسائلك ما تطلع من الجهاز.</p>' +
-      '<button class="btn" data-act="perm">السماح بقراءة الرسائل</button></div></div>';
+      '<button class="btn" data-act="perm">السماح بقراءة الرسائل</button>' +
+      (S.permAsked ? '<div class="card" style="margin-top:16px;text-align:right;background:var(--card2)">' +
+      '<b>ما ظهر طلب الإذن أو الخيار رمادي؟</b>' +
+      '<p class="muted">أندرويد ١٣ وأحدث يقيّد إذن الرسائل للتطبيقات المثبتة من خارج المتجر. افتح إعدادات التطبيق ثم:</p>' +
+      '<ol class="muted" style="padding-inline-start:18px;margin:0">' +
+      '<li>اضغط ⋮ (أعلى اليمين/اليسار) واختر <b>السماح بالإعدادات المقيدة</b> (Allow restricted settings).</li>' +
+      '<li>ارجع إلى <b>الأذونات ← الرسائل القصيرة SMS</b> واختر <b>سماح</b>.</li>' +
+      '<li>ارجع للتطبيق.</li></ol>' +
+      '<button class="btn ghost" style="margin-top:12px" data-act="appSettings">فتح إعدادات التطبيق</button></div>' : '') +
+      '</div></div>';
   }
 
   function periodChips() {
@@ -514,7 +523,8 @@
     if (!el) { hideTip(); return; }
     var act = el.getAttribute('data-act'), d = el.dataset, v = cur();
     switch (act) {
-      case 'perm': if (A) A.requestPermission(); break;
+      case 'perm': if (A) A.requestPermission(); S.permAsked = true; break;
+      case 'appSettings': if (A) A.openAppSettings(); break;
       case 'refresh': S.raw = null; render(); break;
       case 'settings': go({ v: 'settings' }); break;
       case 'back': window.goBack(); break;
@@ -595,7 +605,7 @@
     render();
   });
 
-  window.onPermission = function () { S.raw = null; render(); };
+  window.onPermission = function (ok) { S.permAsked = true; S.raw = null; render(); };
   window.onNewSms = function () { S.raw = null; render(); };
   var lastResume = Date.now();
   window.onResumeApp = function () {

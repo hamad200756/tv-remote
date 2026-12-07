@@ -185,6 +185,16 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
+        /** Opens this app's system settings page (to allow restricted settings / grant SMS manually). */
+        @JavascriptInterface
+        public void openAppSettings() {
+            main.post(() -> {
+                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null));
+                startActivity(i);
+            });
+        }
+
         @JavascriptInterface
         public String getPref(String key) { return prefs.getString(key, null); }
 
