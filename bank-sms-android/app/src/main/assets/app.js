@@ -18,9 +18,17 @@
     else if (s == null) localStorage.removeItem(key); else localStorage.setItem(key, s);
   }
 
+  // rules saved by an earlier version for bills/titles ("biller:..", "title:..") are no longer used
+  function dropRuleKeys(o) {
+    var changed = false;
+    Object.keys(o).forEach(function (k) { if (/^(biller|title):/.test(k)) { delete o[k]; changed = true; } });
+    if (changed) save('overrides', o);
+    return o;
+  }
+
   var S = {
     raw: null, txs: [], skipped: [],
-    overrides: load('overrides', {}),   // merchantKey -> category id
+    overrides: dropRuleKeys(load('overrides', {})), // merchantKey -> category id
     txCat: load('txCat', {}),           // tx id -> category id (single transaction)
     excluded: load('excluded', {}),     // tx id -> 1
     aliases: load('aliases', {}),       // account key -> display name
@@ -174,19 +182,7 @@
     var mine = S.custom.filter(function (c) { return (c.type || 'debit') === type; });
     return mine.concat(base);
   }
-  // describes which transactions count as "similar" to t
-  function similarLabel(t) {
-    var k = P.ruleKey(t);
-    if (!k) return '';
-    if (t.merchant) return t.merchant;
-    if (k.indexOf('biller:') === 0) return 'المفوتر ' + t.biller;
-    return t.title;
-  }
-  function countSimilar(t) {
-    var k = P.ruleKey(t), n = 0;
-    S.txs.forEach(function (x) { if (x.type === t.type && P.ruleKey(x) === k) n++; });
-    return n;
-  }
+
   function txTitle(t) { return t.merchant || cat(t.category).name || t.title; }
 
   // ---------------------------------------------------------------- views
@@ -485,8 +481,7 @@
       h += '<button class="' + (t.category === c.id ? 'on' : '') + '" data-act="setcat" data-id="' + esc(t.id) + '" data-cat="' + c.id + '"><span>' + c.icon + '</span>' + esc(c.name) + '</button>';
     });
     h += '<button data-act="newCat" data-type="' + t.type + '" data-tx="' + esc(t.id) + '"><span>➕</span>نوع جديد</button></div>';
-    var sim = similarLabel(t);
-    if (sim) h += '<label class="chk"><input type="checkbox" id="applyAll" checked> احفظه لكل العمليات المشابهة "' + esc(sim) + '" (' + countSimilar(t) + ') والجاية بعدها</label>';
+    if (t.merchant) h += '<label class="chk"><input type="checkbox" id="applyAll" checked> طبّق على كل عمليات "' + esc(t.merchant) + '"</label>';
     h += '<label class="chk"><input type="checkbox" data-act="exclude" data-id="' + esc(t.id) + '"' + (S.excluded[t.id] ? ' checked' : '') + '> استبعدها من المجاميع (مثل التحويل بين حساباتك)</label>' +
       '<h3 style="font-size:15px;margin-top:18px">نص الرسالة <small class="muted">' + esc(t.sender) + '</small></h3><div class="pre">' + esc(t.body) + '</div>';
     openSheet(h);
@@ -641,11 +636,10 @@
       case 'setcat': {
         var t = S.txs.filter(function (x) { return x.id === d.id; })[0];
         var all = document.getElementById('applyAll');
-        var rk = t ? P.ruleKey(t) : '';
-        if (t && rk && all && all.checked) {
-          S.overrides[rk] = d.cat;
-          // clear single overrides for similar transactions so the rule applies to all of them
-          S.txs.forEach(function (x) { if (P.ruleKey(x) === rk) delete S.txCat[x.id]; });
+        if (t && t.merchant && all && all.checked) {
+          S.overrides[P.merchantKey(t.merchant)] = d.cat;
+          // clear single overrides for the same merchant so the rule applies
+          S.txs.forEach(function (x) { if (P.merchantKey(x.merchant) === P.merchantKey(t.merchant)) delete S.txCat[x.id]; });
           save('overrides', S.overrides);
         } else {
           S.txCat[d.id] = d.cat;

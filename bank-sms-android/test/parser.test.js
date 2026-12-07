@@ -62,16 +62,13 @@ assert.strictEqual(all.transactions.length, cases.length, 'dedupe');
 
 // similar-transaction rules and custom categories
 {
-  const bill1 = P.parseSms(sms('AlRajhiBank', 'سداد فاتورة\nمفوتر: 090\nمبلغ: SAR 120\nمن: 3456*'));
-  const bill2 = P.parseSms(sms('AlRajhiBank', 'سداد فاتورة\nمفوتر: 090\nمبلغ: SAR 95\nمن: 3456*'));
-  assert.ok(P.ruleKey(bill1) && P.ruleKey(bill1) === P.ruleKey(bill2), 'bills share a rule key');
   const custom = [{ id: 'c_baqala', name: 'بقالة', icon: '🥫', type: 'debit', kw: ['baqala', 'بقالة'] }];
-  const ov = {}; ov[P.ruleKey(bill1)] = 'c_baqala';
-  const again = P.parseSms(sms('AlRajhiBank', 'سداد فاتورة\nمفوتر: 090\nمبلغ: SAR 70\nمن: 3456*'), { overrides: ov, custom });
+  const ov = {}; ov[P.merchantKey('STARBUCKS')] = 'c_baqala';
+  const again = P.parseSms(sms('AlRajhiBank', 'شراء\nبطاقة:4567*\nمبلغ:SAR 20\nلدى:STARBUCKS'), { overrides: ov, custom });
   assert.strictEqual(again.category, 'c_baqala', 'override to custom category');
   const kw = P.parseSms(sms('AlRajhiBank', 'شراء\nبطاقة:4567*\nمبلغ:SAR 12\nلدى:BAQALA AL NOOR'), { custom });
   assert.strictEqual(kw.category, 'c_baqala', 'custom keyword');
-  console.log('rules + custom categories ok');
+  console.log('merchant rule + custom categories ok');
 }
 
 console.log(fail ? fail + ' failed' : 'all ' + (cases.length + skipCases.length) + ' passed');
