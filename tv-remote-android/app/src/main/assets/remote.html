@@ -234,7 +234,7 @@ window.onTv=(type,d)=>{
   case 'disconnected':$('dot').className='dot bad';if(cur==='remote')msg('remMsg',d.text,true);break;
   case 'sent':
    if(d.ok){msg('msgStatus','تم الإرسال ✓ إذا ما ظهرت الرسالة، تأكد أن التطبيق مثبّت على التلفزيون.')}
-   else msg('msgStatus','ما انرسلت الرسالة، تأكد من الاتصال بالتلفزيون.',true);
+   else msg('msgStatus','ما قدرت أوصل للتلفزيون. تأكد أنه شغّال وعلى نفس الواي فاي، وجرّب مرة ثانية.',true);
    break;
   case 'power':$('dot').className='dot '+(d.on?'ok':'bad');break;
   case 'volume':$('vol').textContent=d.muted?'🔇 كتم':'🔊 '+d.level+(d.max?'/'+d.max:'');break;

@@ -159,17 +159,35 @@ public class MainActivity extends Activity implements TvRemote.Listener {
         }
     }
 
-    private void doKey(int code, int dir) {
-        if (remote == null) return;
+    private interface Op { void run(TvRemote r) throws Exception; }
+
+    /**
+     * Runs one command on the TV, reconnecting first if the connection dropped
+     * (phone slept, app was in the background, TV went to standby...).
+     * Runs on `net`. Returns false if the TV can't be reached.
+     */
+    private boolean withRemote(Op op) {
         try {
-            remote.sendKey(code, dir);
-        } catch (Exception e) {
+            if (remote == null && host != null) remoteFor(host);
+            if (remote == null) return false;
+            if (!remote.isConnected()) remote.connect();
+            op.run(remote);
+            return true;
+        } catch (Exception first) {
             try {
+                if (remote == null) return false;
                 remote.connect();
-                remote.sendKey(code, dir);
-            } catch (Exception e2) {
-                emit("disconnected", obj("text", "غير متصل بالتلفزيون"));
+                op.run(remote);
+                return true;
+            } catch (Exception again) {
+                return false;
             }
+        }
+    }
+
+    private void doKey(int code, int dir) {
+        if (!withRemote(r -> r.sendKey(code, dir))) {
+            emit("disconnected", obj("text", "غير متصل بالتلفزيون"));
         }
     }
 
@@ -294,8 +312,7 @@ public class MainActivity extends Activity implements TvRemote.Listener {
         @JavascriptInterface
         public void app(String link) {
             net.execute(() -> {
-                try { if (remote != null) remote.launchApp(link); }
-                catch (Exception e) { emit("disconnected", obj("text", "غير متصل بالتلفزيون")); }
+                if (!withRemote(r -> r.launchApp(link))) emit("disconnected", obj("text", "غير متصل بالتلفزيون"));
             });
         }
 
@@ -309,14 +326,9 @@ public class MainActivity extends Activity implements TvRemote.Listener {
                     + "&s=" + Math.max(0, Math.min(seconds, 600))
                     + (from == null || from.trim().isEmpty() ? "" : "&f=" + Uri.encode(from.trim()));
             net.execute(() -> {
-                try {
-                    if (remote == null) throw new IllegalStateException();
-                    remote.launchApp(link);
-                    emit("sent", obj("ok", true));
-                } catch (Exception e) {
-                    emit("sent", obj("ok", false));
-                    emit("disconnected", obj("text", "غير متصل بالتلفزيون"));
-                }
+                boolean ok = withRemote(r -> r.launchApp(link));
+                emit("sent", obj("ok", ok));
+                if (ok) wantConnected = true;
             });
         }
 
