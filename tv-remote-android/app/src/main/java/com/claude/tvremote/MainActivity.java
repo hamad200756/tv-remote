@@ -2,9 +2,12 @@ package com.claude.tvremote;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -293,6 +296,35 @@ public class MainActivity extends Activity implements TvRemote.Listener {
             net.execute(() -> {
                 try { if (remote != null) remote.launchApp(link); }
                 catch (Exception e) { emit("disconnected", obj("text", "غير متصل بالتلفزيون")); }
+            });
+        }
+
+        /** Shows a message on the TV (needs this app installed on the TV too). */
+        @JavascriptInterface
+        public void message(String text, int seconds, String from) {
+            String t = text == null ? "" : text.trim();
+            if (t.isEmpty()) return;
+            if (t.length() > 300) t = t.substring(0, 300);
+            String link = "tvmsg://show?t=" + Uri.encode(t)
+                    + "&s=" + Math.max(0, Math.min(seconds, 600))
+                    + (from == null || from.trim().isEmpty() ? "" : "&f=" + Uri.encode(from.trim()));
+            net.execute(() -> {
+                try {
+                    if (remote == null) throw new IllegalStateException();
+                    remote.launchApp(link);
+                    emit("sent", obj("ok", true));
+                } catch (Exception e) {
+                    emit("sent", obj("ok", false));
+                    emit("disconnected", obj("text", "غير متصل بالتلفزيون"));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            main.post(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("tv-remote", text));
             });
         }
 

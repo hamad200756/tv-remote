@@ -60,6 +60,18 @@ button.hit{transform:translateY(2px);box-shadow:0 1px 0 #0007}
 .tabs{display:flex;gap:8px}
 .tabs button{flex:1;min-height:42px;font-size:14px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+textarea{font:inherit;font-size:18px;width:100%;min-height:120px;padding:12px 14px;border-radius:14px;border:1.5px solid #ffffff22;background:#0f1012;color:var(--ink);resize:vertical;line-height:1.5}
+textarea:focus{outline:none;border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 14px;font-size:14px;border-radius:20px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.seg button{min-height:42px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#04201d;box-shadow:none;font-weight:700}
+.row2{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut)}
+details{font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600;padding:4px 0}
+details ol{margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px}
+.url{direction:ltr;text-align:left;font-size:12px;background:#0f1012;border-radius:10px;padding:8px 10px;word-break:break-all;margin-top:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -99,7 +111,37 @@ button.hit{transform:translateY(2px);box-shadow:0 1px 0 #0007}
 <section class="scr" id="remote">
  <div class="bar"><span class="dot" id="dot"></span><b id="tvname">التلفزيون</b><span class="v" id="vol"></span><button class="ghost chg" id="change">تغيير</button></div>
  <div class="msg err" id="remMsg" hidden></div>
- <div class="tabs"><button id="tMain" aria-pressed="true">التنقّل</button><button id="tNum" aria-pressed="false">الأرقام</button></div>
+ <div class="tabs"><button id="tMain" aria-pressed="true">التنقّل</button><button id="tNum" aria-pressed="false">الأرقام</button><button id="tMsg" aria-pressed="false">رسالة</button></div>
+
+ <div id="msgPane" class="col" hidden>
+  <div class="card">
+   <h2>رسالة تظهر على شاشة التلفزيون</h2>
+   <textarea id="msgText" maxlength="300" placeholder="اكتب رسالتك… مثلاً: العشاء جاهز"></textarea>
+   <div class="row2"><span id="msgCount">0 / 300</span><span>تظهر بخط كبير وسط الشاشة</span></div>
+   <div class="chips" id="presets"></div>
+   <h2>مدة ظهورها</h2>
+   <div class="seg" id="durs"></div>
+   <input id="msgFrom" maxlength="30" placeholder="اسمك (اختياري)" autocomplete="off" style="direction:rtl;text-align:right;font-size:16px">
+   <button class="primary" id="msgSend">إرسال للتلفزيون</button>
+   <div class="msg" id="msgStatus"></div>
+  </div>
+  <div class="card">
+   <details>
+    <summary>أول مرة؟ ثبّت التطبيق على التلفزيون</summary>
+    <p style="margin-top:8px">عشان تظهر الرسالة، لازم يكون نفس التطبيق مثبّت على التلفزيون (مرة وحدة بس):</p>
+    <ol>
+     <li>اضغط الزر تحت، وبيفتح لك تطبيق <b>Downloader</b> في متجر التلفزيون. ثبّته.</li>
+     <li>افتح Downloader في التلفزيون واكتب فيه هذا الرابط:<div class="url" id="apkUrl">https://github.com/hamad200756/tv-remote/releases/download/tv-remote-latest/tv-remote.apk</div></li>
+     <li>وافق على تثبيت التطبيقات من مصادر غير معروفة إذا طلب منك، وثبّت التطبيق.</li>
+     <li>أرسل رسالة تجربة من هنا ✓</li>
+    </ol>
+    <div class="col" style="margin-top:12px">
+     <button id="openDl">افتح Downloader في متجر التلفزيون</button>
+     <button class="ghost" id="copyUrl">نسخ الرابط</button>
+    </div>
+   </details>
+  </div>
+ </div>
  <div class="rem" id="rem">
   <div class="top">
    <button class="round pw" data-k="POWER" aria-label="تشغيل/إيقاف"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
@@ -157,7 +199,7 @@ button.hit{transform:translateY(2px);box-shadow:0 1px 0 #0007}
 <script>
 {
 const $=id=>document.getElementById(id);
-const A=window.Android||{init:()=>'{}',discover(){},connect(){},pair(){},code(){},cancelPair(){},key(){return true},app(){},haptic(){},forget(){}};
+const A=window.Android||{init:()=>'{}',discover(){},connect(){},pair(){},code(){},cancelPair(){},key(){return true},app(){},haptic(){},forget(){},message(){},copy(){}};
 let cur='setup',host=null;
 const show=id=>{cur=id;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))};
 const msg=(id,t,err)=>{const m=$(id);m.textContent=t||'';m.classList.toggle('err',!!err);if(id==='remMsg')m.hidden=!t};
@@ -190,6 +232,10 @@ window.onTv=(type,d)=>{
    break;
   case 'connected':host=d.host;$('tvname').textContent=d.name;$('dot').className='dot ok';msg('remMsg','');show('remote');break;
   case 'disconnected':$('dot').className='dot bad';if(cur==='remote')msg('remMsg',d.text,true);break;
+  case 'sent':
+   if(d.ok){msg('msgStatus','تم الإرسال ✓ إذا ما ظهرت الرسالة، تأكد أن التطبيق مثبّت على التلفزيون.')}
+   else msg('msgStatus','ما انرسلت الرسالة، تأكد من الاتصال بالتلفزيون.',true);
+   break;
   case 'power':$('dot').className='dot '+(d.on?'ok':'bad');break;
   case 'volume':$('vol').textContent=d.muted?'🔇 كتم':'🔊 '+d.level+(d.max?'/'+d.max:'');break;
  }
@@ -209,8 +255,33 @@ $('cancelPair').onclick=()=>window.onBack();
 $('change').onclick=()=>{A.forget();show('setup');msg('setupMsg','');scan()};
 
 $('numPad').innerHTML=['1','2','3','4','5','6','7','8','9','LAST_CHANNEL','0','DEL'].map(k=>`<button data-k="${k}"${k==='DEL'?' aria-label="حذف"':''}>${k==='LAST_CHANNEL'?'<span class="lbl">السابقة</span>':k==='DEL'?'⌫':k}</button>`).join('');
-const tab=n=>{$('mainPad').hidden=n;$('numPad').hidden=!n;$('tMain').setAttribute('aria-pressed',!n);$('tNum').setAttribute('aria-pressed',n)};
-$('tMain').onclick=()=>tab(false);$('tNum').onclick=()=>tab(true);
+const tab=n=>{ // n: 'main' | 'num' | 'msg'
+ $('mainPad').hidden=n!=='main';$('numPad').hidden=n!=='num';
+ $('rem').hidden=n==='msg';$('msgPane').hidden=n!=='msg';
+ $('tMain').setAttribute('aria-pressed',n==='main');$('tNum').setAttribute('aria-pressed',n==='num');$('tMsg').setAttribute('aria-pressed',n==='msg');
+};
+$('tMain').onclick=()=>tab('main');$('tNum').onclick=()=>tab('num');$('tMsg').onclick=()=>tab('msg');
+
+// رسائل للشاشة
+const PRESETS=['العشاء جاهز 🍽️','الغداء جاهز','تعال الصالة','وقت النوم 😴','وقت المذاكرة 📚','قربنا نطلع، استعدوا','صلّوا قبل ما تكملون 🕌','ريّحوا التلفزيون شوي'];
+const DURS=[[5,'5 ث'],[10,'10 ث'],[30,'30 ث'],[0,'لين تنقفل']];
+let dur=10;
+try{const sd=localStorage.getItem('msgDur');if(sd!==null)dur=+sd;$('msgFrom').value=localStorage.getItem('msgFrom')||''}catch(e){}
+$('presets').innerHTML='';
+PRESETS.forEach(p=>{const b=document.createElement('button');b.textContent=p;b.onclick=()=>{$('msgText').value=p;cnt()};$('presets').append(b)});
+const paintDur=()=>[...$('durs').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===dur));
+DURS.forEach(([s,l])=>{const b=document.createElement('button');b.dataset.s=s;b.textContent=l;b.onclick=()=>{dur=s;paintDur();try{localStorage.setItem('msgDur',s)}catch(e){}};$('durs').append(b)});
+paintDur();
+const cnt=()=>{$('msgCount').textContent=$('msgText').value.length+' / 300'};
+$('msgText').addEventListener('input',cnt);
+$('msgSend').onclick=()=>{
+ const t=$('msgText').value.trim();if(!t){msg('msgStatus','اكتب الرسالة أول',true);return}
+ const f=$('msgFrom').value.trim();try{localStorage.setItem('msgFrom',f)}catch(e){}
+ A.haptic();$('msgStatus').innerHTML='<span class="spin"></span>جاري الإرسال…';$('msgStatus').classList.remove('err');
+ A.message(t,dur,f);
+};
+$('openDl').onclick=()=>{A.app('market://details?id=com.esaba.downloader');msg('msgStatus','شوف شاشة التلفزيون: انفتح متجر التطبيقات على Downloader')};
+$('copyUrl').onclick=()=>{A.copy($('apkUrl').textContent);$('copyUrl').textContent='تم النسخ ✓';setTimeout(()=>$('copyUrl').textContent='نسخ الرابط',1500)};
 
 let rep,repT;
 const stop=()=>{clearTimeout(repT);clearInterval(rep);document.querySelectorAll('.hit').forEach(b=>b.classList.remove('hit'))};
